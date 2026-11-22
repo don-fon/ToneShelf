@@ -9,7 +9,9 @@ export type RecoveryState = Record<string, number>
 export function effectiveWeight(track: Track, recovery: RecoveryState, playlistSize: number): number {
   const steps = recovery[track.id]
   if (steps === undefined) return track.baseRandomWeight
-  return track.baseRandomWeight * Math.min(1, Math.max(0, steps) / Math.max(1, playlistSize / 2))
+  const half = Math.floor(playlistSize / 2)
+  if (half <= 0) return steps > 0 ? track.baseRandomWeight : 0
+  return track.baseRandomWeight * Math.min(1, Math.max(0, steps - half) / half)
 }
 export function selectNext(
   tracks: Track[],

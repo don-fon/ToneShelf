@@ -72,17 +72,24 @@ describe('weighted random policy', () => {
     expect(selectNext([track('a'), track('b'), track('c')], 'c', next, () => 0)?.id).toBe('a')
   })
 
-  it.each([2, 4, 5, 10, 100])('recovers linearly over half of a %i-track playlist', (size) => {
+  it.each([2, 3, 4, 5, 10, 11, 100])('locks then recovers over two floored halves of %i playable tracks', (size) => {
     const item = track('a', 6)
-    for (let steps = 0; steps <= Math.ceil(size / 2) + 2; steps++) {
-      expect(effectiveWeight(item, { a: steps }, size)).toBeCloseTo(6 * Math.min(1, steps / (size / 2)))
+    const half = Math.floor(size / 2)
+    for (let steps = 0; steps <= half; steps++) {
+      expect(effectiveWeight(item, { a: steps }, size)).toBe(0)
     }
+    for (let step = 1; step <= half; step++) {
+      expect(effectiveWeight(item, { a: half + step }, size)).toBeCloseTo(6 * step / half)
+    }
+    expect(effectiveWeight(item, { a: half * 2 + 2 }, size)).toBe(6)
     expect(effectiveWeight(item, {}, size)).toBe(6)
+    expect(item.baseRandomWeight).toBe(6)
   })
 
-  it('uses a fractional threshold for odd playlists and safely handles a single track', () => {
-    expect(effectiveWeight(track('a'), { a: 2 }, 5)).toBeCloseTo(0.8)
-    expect(effectiveWeight(track('a'), { a: 3 }, 5)).toBe(1)
+  it('rounds odd sizes down for both phases and safely handles a single track', () => {
+    expect(effectiveWeight(track('a'), { a: 2 }, 5)).toBe(0)
+    expect(effectiveWeight(track('a'), { a: 3 }, 5)).toBe(0.5)
+    expect(effectiveWeight(track('a'), { a: 4 }, 5)).toBe(1)
     expect(effectiveWeight(track('a'), { a: 0 }, 1)).toBe(0)
     expect(effectiveWeight(track('a'), { a: 1 }, 1)).toBe(1)
   })
@@ -92,14 +99,24 @@ describe('weighted random policy', () => {
     for (let i = 0; i < 8; i++) recovery = advanceRecovery(recovery, `other-${i}`)
     expect(recovery.a).toBe(8)
     const restored = JSON.parse(JSON.stringify(recovery))
-    expect(effectiveWeight(track('a'), restored, 20)).toBeCloseTo(0.8)
-    expect(effectiveWeight(track('a'), restored, 10)).toBe(1)
-    expect(effectiveWeight(track('a'), restored, 40)).toBeCloseTo(0.4)
+    expect(effectiveWeight(track('a'), restored, 20)).toBe(0)
+    expect(effectiveWeight(track('a'), restored, 10)).toBeCloseTo(0.6)
+    expect(effectiveWeight(track('a'), restored, 40)).toBe(0)
+    expect(effectiveWeight(track('a'), restored, 8)).toBe(1)
   })
 
   it('uses the entire playlist size rather than the filtered candidate count', () => {
     const items = Array.from({ length: 10 }, (_, i) => track(String(i)))
-    expect(selectNext(items, '9', { '0': 2, '9': 0 }, () => 0.08)?.id).toBe('1')
+    expect(selectNext(items, '9', { '0': 6, '9': 0 }, () => 0.03)?.id).toBe('1')
+  })
+
+  it('cannot draw a locked song while another candidate has positive weight', () => {
+    const items = Array.from({ length: 10 }, (_, i) => track(String(i), i === 0 ? 1000000 : 1))
+    for (let steps = 0; steps <= 5; steps++) {
+      for (const random of [0, 0.5, 0.999999]) {
+        expect(selectNext(items, '9', { '0': steps, '9': 0 }, () => random)?.id).not.toBe('0')
+      }
+    }
   })
 
   it('advances prior tracks and resets the selected track', () => {
