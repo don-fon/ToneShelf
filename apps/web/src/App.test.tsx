@@ -54,6 +54,32 @@ const renderApp = () => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); usePlayer.setState(usePlayer.getInitialState(), true); vi.clearAllMocks(); vi.mocked(api.addTrack).mockReset().mockResolvedValue(undefined); vi.mocked(api.moveTrack).mockReset().mockResolvedValue(undefined); vi.mocked(api.deleteTrack).mockReset().mockResolvedValue(undefined); vi.mocked(api.library).mockReset().mockResolvedValue(asLibrary([{ id: 'default', name: '默认歌单', isDefault: true, tracks: [] }])) })
 
 describe('music library lifecycle', () => {
+  it('edits the playing song from lyrics even when it is excluded by the current filter', async () => {
+    vi.mocked(api.library).mockResolvedValue({
+      tracks: [{...track,tagIds:['jp']},{...track,id:'other',title:'Other song',tagIds:['rock']}],
+      tags: [{id:'jp',name:'日语'},{id:'rock',name:'Rock'}],
+      groups: [{id:'default',name:'默认标签组',isDefault:true,tagIds:['_untagged','jp','rock']}],
+    })
+    renderApp()
+    expect(screen.queryByRole('button',{name:'设置当前歌曲'})).toBeNull()
+    fireEvent.click(await screen.findByRole('group',{name:'歌曲 World is Mine'}))
+    fireEvent.doubleClick(screen.getByRole('button',{name:'标签 Rock'}))
+    expect(screen.queryByRole('group',{name:'歌曲 World is Mine'})).toBeNull()
+    fireEvent.click(screen.getByRole('button',{name:'查看歌词：World is Mine'}))
+    const playback = usePlayer.getState()
+    fireEvent.click(screen.getByRole('button',{name:'设置当前歌曲'}))
+    expect((screen.getByLabelText('歌曲名称') as HTMLInputElement).value).toBe(track.title)
+    fireEvent.click(screen.getByRole('button',{name:'取消'}))
+    expect(api.updateTrack).not.toHaveBeenCalled()
+    expect(document.querySelector('.music-workspace')?.getAttribute('data-view')).toBe('lyrics')
+    fireEvent.click(screen.getByRole('button',{name:'设置当前歌曲'}))
+    fireEvent.change(screen.getByLabelText('备注'),{target:{value:'从歌词界面修改'}})
+    fireEvent.click(screen.getByRole('button',{name:'保存'}))
+    await waitFor(()=>expect(api.updateTrack).toHaveBeenCalledWith(expect.objectContaining({id:track.id,note:'从歌词界面修改'})))
+    await waitFor(()=>expect(screen.queryByRole('dialog',{name:'歌曲设置'})).toBeNull())
+    expect(document.querySelector('.music-workspace')?.getAttribute('data-view')).toBe('lyrics')
+    expect(usePlayer.getState()).toMatchObject({trackID:playback.trackID,playing:playback.playing,position:playback.position,tagSelection:playback.tagSelection,recovery:playback.recovery})
+  })
   it('edits multiline song notes, discards cancelled drafts and supports clearing', async () => {
     mockLibrary([{id:'default',name:'',isDefault:true,tracks:[{...track,note:'原备注'}]}])
     renderApp()

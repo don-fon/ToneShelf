@@ -166,3 +166,4 @@ aside nav{min-height:0;overflow:auto;overscroll-behavior:contain}
 .settings-note textarea{min-height:64px;resize:vertical}
 .upload-tasks:not([open])>.upload-task-content{display:none}
 .upload-task-list>.upload-task:first-child{border-top:0}
+.lyrics-header-actions{display:flex;flex-direction:row;align-items:center;gap:8px;flex-shrink:0;font-size:11px;color:#aaa19a}.lyrics-settings{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;padding:0;border:1px solid #ffffff30;border-radius:8px;background:#ffffff08;color:#d8d1c9}.lyrics-settings:hover{background:#ffffff18;color:white}.lyrics-settings:focus-visible{outline:2px solid #e6a17e;outline-offset:2px}
