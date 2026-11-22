@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"strings"
 	"time"
@@ -319,7 +320,7 @@ func (s *Store) UpdateTrack(ctx context.Context, id string, weight, start float6
 	if err := currentuser.Require(ctx); err != nil {
 		return Track{}, err
 	}
-	if weight <= 0 || start < 0 || volume < 0 || volume > 1 {
+	if weight <= 0 || start < 0 || volume < 0 || volume > 2 || math.IsNaN(volume) || math.IsInf(volume, 0) {
 		return Track{}, errors.New("invalid track settings")
 	}
 	var title, artist *string

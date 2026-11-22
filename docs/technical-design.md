@@ -184,6 +184,14 @@ Web 使用平台中立 `filterTracks` 以 OR 组合开关，只生成去重的�
 
 初版只有第一层产生实际值，后两层为空。该边界能够避免未来加入上下文配置时重写播放器。
 
+### 4.1 播放端增益与音量迁移
+
+单曲 `volumeRatio` 扩展为有限的 `0～2`，默认仍为 `0.8`，主音量保持 `0～1`。Web adapter 将原 HTMLAudioElement 接入 `MediaElementAudioSourceNode → GainNode → destination`，原文件与播放副本共用同一音频元素和节点；HTMLAudioElement.volume 保持 1，GainNode 应用主音量乘单曲音量的结果，改变时用 15 毫秒时间常数平滑接近目标。设置音量只改增益，不加载或跳转音频；不支持 Web Audio 时继续使用原生 0～1 音量，超过范围明确提示。
+
+页面共享一个 AudioContext，节点随播放器实例建立，媒体元素只关联一次 source。播放时恢复上下文；中断或回到前台且仍需要播放时尝试恢复，不自动启动已暂停歌曲。unload 断开节点和事件监听，最后一个播放器卸载后暂停共享上下文；重用实例时重连原节点，避免重复关联元素及登录多次耗尽上下文。仍受浏览器自动播放和移动端后台策略限制；不改 Media Session 的单一媒体元素和播放回调。
+
+迁移 `019_volume_gain.go` 将 tracks 的 volume_ratio CHECK 上限从 1 改为 2，不改已有值及其他字段。SQLite 按[官方表重建流程](https://www.sqlite.org/lang_altertable.html#making_other_kinds_of_table_schema_changes)在专用连接先关闭外键检查，再在事务内创建新表、复制、替换并重建原索引和触发器，检查全部外键后提交，返回前恢复外键。关闭外键必须在事务外完成，避免删除旧表时级联删除标签和歌单关系；不使用 writable_schema。重建事务完成而 goose 尚未写版本时，重试识别新约束直接完成登记；失败回滚，不能留下中间表。降级时已有超过 1 的设置会使复制约束检查失败并回滚，不截断用户设置。正式部署先沿用更新脚本的完整冷备份；迁移不读写媒体文件，Windows/Linux 使用相同 SQLite 流程。
+
 ## 5. 加权随机算法
 
 ### 5.1 会话状态

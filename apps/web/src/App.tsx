@@ -125,7 +125,7 @@ export function App({ onLogout, logoutBusy = false }: { onLogout?: () => void; l
   }, [engine, current?.id, current?.audioVersion, current?.audioUrl, current?.originalAudioUrl, current?.originalContentType])
 
   useEffect(() => {
-    if (current) engine.setVolume(player.masterVolume * current.volumeRatio)
+    try { if (current) engine.setVolume(player.masterVolume * current.volumeRatio) } catch (reason) { report(reason) }
   }, [engine, player.masterVolume, current?.volumeRatio])
 
   useEffect(() => {
@@ -279,7 +279,7 @@ export function App({ onLogout, logoutBusy = false }: { onLogout?: () => void; l
       <div className="settings-identity"><label>歌曲名称<input required value={editing.title} onChange={(event) => setEditing({ ...editing, title: event.target.value })}/></label><label>歌手<input value={editing.artist} onChange={(event) => setEditing({ ...editing, artist: event.target.value })}/></label></div>
       <label className="settings-note">备注<textarea rows={2} value={editing.note ?? ''} placeholder="添加备注" onChange={(event) => setEditing({ ...editing, note: event.target.value })}/></label>
       <div className="settings-playback">
-        <div className="settings-tuning"><label>随机权重<input type="number" min={Number.MIN_VALUE} step="any" value={editing.baseRandomWeight} onChange={(event) => setEditing({ ...editing, baseRandomWeight: Number(event.target.value) })}/></label><label>单曲音量 {Math.round(editing.volumeRatio * 100)}%<input type="range" min="0" max="1" step="0.01" value={editing.volumeRatio} onChange={(event) => setEditing({ ...editing, volumeRatio: Number(event.target.value) })}/></label></div>
+        <div className="settings-tuning"><label>随机权重<input type="number" min={Number.MIN_VALUE} step="any" value={editing.baseRandomWeight} onChange={(event) => setEditing({ ...editing, baseRandomWeight: Number(event.target.value) })}/></label><label>单曲音量 {Math.round(editing.volumeRatio * 100)}%<input type="range" min="0" max="2" step="0.01" value={editing.volumeRatio} onChange={(event) => setEditing({ ...editing, volumeRatio: Number(event.target.value) })}/></label></div>
         <div className="range"><label>开始（秒）<input type="number" min="0" step="0.1" value={editing.playbackStartSeconds} onChange={(event) => setEditing({ ...editing, playbackStartSeconds: Number(event.target.value) })}/></label><label>结束（秒）<input type="number" min="0" step="0.1" value={editing.playbackEndSeconds ?? ''} onChange={(event) => setEditing({ ...editing, playbackEndSeconds: event.target.value === '' ? null : Number(event.target.value) })}/></label></div>
       </div>
       <div className="settings-files">

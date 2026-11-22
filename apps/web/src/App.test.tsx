@@ -54,6 +54,19 @@ const renderApp = () => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); usePlayer.setState(usePlayer.getInitialState(), true); vi.clearAllMocks(); vi.mocked(api.addTrack).mockReset().mockResolvedValue(undefined); vi.mocked(api.moveTrack).mockReset().mockResolvedValue(undefined); vi.mocked(api.deleteTrack).mockReset().mockResolvedValue(undefined); vi.mocked(api.library).mockReset().mockResolvedValue(asLibrary([{ id: 'default', name: '默认歌单', isDefault: true, tracks: [] }])) })
 
 describe('music library lifecycle', () => {
+  it('saves per-song volume above 100% while keeping master volume at 100%', async () => {
+    mockLibrary([{id:'default',name:'',isDefault:true,tracks:[track]}])
+    renderApp()
+    fireEvent.click(await screen.findByRole('button',{name:'设置 World is Mine'}))
+    const volume=screen.getByLabelText('单曲音量 80%') as HTMLInputElement
+    expect(volume.max).toBe('2')
+    fireEvent.change(volume,{target:{value:'1.5'}})
+    expect(screen.getByLabelText('单曲音量 150%')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button',{name:'保存'}))
+    await waitFor(()=>expect(api.updateTrack).toHaveBeenCalledWith(expect.objectContaining({id:track.id,volumeRatio:1.5})))
+    expect(document.querySelector<HTMLInputElement>('.volume input')?.max).toBe('1')
+    expect(usePlayer.getState().masterVolume).toBe(1)
+  })
   it('edits the playing song from lyrics even when it is excluded by the current filter', async () => {
     vi.mocked(api.library).mockResolvedValue({
       tracks: [{...track,tagIds:['jp']},{...track,id:'other',title:'Other song',tagIds:['rock']}],
