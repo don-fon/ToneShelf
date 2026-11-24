@@ -86,6 +86,8 @@ export type PlaybackMode = 'random' | 'repeat-one'
 
 export interface CurrentUser { id: string; isDefault: boolean }
 
+export interface SiteInfo { beianNumber: string }
+
 export interface PlaybackState {
   tagSelection?: string[]
   playlistID: string | null

@@ -31,6 +31,7 @@ type API struct {
 	Log         *slog.Logger
 	WebDir      string
 	QuotaLimit  int64
+	BeianNumber string
 	ResolveUser UserResolver
 
 	maintenanceMu sync.Mutex
@@ -48,6 +49,10 @@ func (a *API) Handler() http.Handler {
 	})
 	r.Post("/api/auth/login", a.login)
 	r.Post("/api/auth/logout", a.logout)
+	r.Get("/api/site-info", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, map[string]string{"beianNumber": a.BeianNumber})
+	})
 	r.Group(func(r chi.Router) {
 		r.Use(a.withCurrentUser)
 		r.Get("/api/current-user", a.currentUser)

@@ -25,6 +25,7 @@ type Config struct {
 	FFprobe      string `json:"ffprobe"`
 	LogLevel     string `json:"logLevel"`
 	LRCLIBURL    string `json:"lrclibUrl"`
+	BeianNumber  string `json:"beianNumber"`
 	ConfigFile   string `json:"-"`
 	DatabasePath string `json:"-"`
 }
@@ -56,7 +57,7 @@ func LoadWith(args []string, env Environment) (Config, error) {
 	flags := flag.NewFlagSet("music-player", flag.ContinueOnError)
 	configFile := flags.String("config", "", "configuration file (default: "+defaultConfig+")")
 	values := map[string]*string{}
-	for _, name := range []string{"addr", "data-dir", "database", "web-dir", "quota-bytes", "ffmpeg", "ffprobe", "log-level", "lrclib-url"} {
+	for _, name := range []string{"addr", "data-dir", "database", "web-dir", "quota-bytes", "ffmpeg", "ffprobe", "log-level", "lrclib-url", "beian-number"} {
 		values[name] = flags.String(name, "", "override "+name)
 	}
 	if err := flags.Parse(args); err != nil {
@@ -104,7 +105,7 @@ func LoadWith(args []string, env Environment) (Config, error) {
 		cfg.FFmpeg = toolPath(filepath.Dir(cfg.ConfigFile), cfg.FFmpeg)
 		cfg.FFprobe = toolPath(filepath.Dir(cfg.ConfigFile), cfg.FFprobe)
 	}
-	fields := map[string]*string{"addr": &cfg.Addr, "data-dir": &cfg.DataDir, "database": &cfg.Database, "web-dir": &cfg.WebDir, "ffmpeg": &cfg.FFmpeg, "ffprobe": &cfg.FFprobe, "log-level": &cfg.LogLevel, "lrclib-url": &cfg.LRCLIBURL}
+	fields := map[string]*string{"addr": &cfg.Addr, "data-dir": &cfg.DataDir, "database": &cfg.Database, "web-dir": &cfg.WebDir, "ffmpeg": &cfg.FFmpeg, "ffprobe": &cfg.FFprobe, "log-level": &cfg.LogLevel, "lrclib-url": &cfg.LRCLIBURL, "beian-number": &cfg.BeianNumber}
 	for name, field := range fields {
 		value := env.Getenv("MUSIC_" + strings.ToUpper(strings.ReplaceAll(name, "-", "_")))
 		if value != "" {
@@ -137,6 +138,7 @@ func LoadWith(args []string, env Environment) (Config, error) {
 	if cfg.DataDir == "" {
 		return cfg, errors.New("data-dir must not be empty")
 	}
+	cfg.BeianNumber = strings.TrimSpace(cfg.BeianNumber)
 	cfg.DataDir = absolute(env.CWD, cfg.DataDir)
 	if err = cfg.Validate(); err != nil {
 		return cfg, err

@@ -7,5 +7,6 @@
   "ffmpeg": "ffmpeg",
   "ffprobe": "ffprobe",
   "logLevel": "info",
-  "lrclibUrl": "https://lrclib.net"
+  "lrclibUrl": "https://lrclib.net",
+  "beianNumber": ""
 }

@@ -111,3 +111,26 @@ func TestQuotaFlagOverridesInvalidLowerPriorityEnvironment(t *testing.T) {
 		t.Fatalf("quota precedence=%+v %v", cfg, err)
 	}
 }
+
+func TestBeianNumberTrimmingAndOverridePrecedence(t *testing.T) {
+	values := map[string]string{}
+	env := testEnvironment(t, values)
+	path := filepath.Join(env.CWD, "beian.json")
+	if err := os.WriteFile(path, []byte(`{"dataDir":"library","beianNumber":"  示例ICP备00000000号-1  "}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadWith([]string{"--config", path}, env)
+	if err != nil || cfg.BeianNumber != "示例ICP备00000000号-1" {
+		t.Fatalf("file beian=%q err=%v", cfg.BeianNumber, err)
+	}
+	values["MUSIC_BEIAN_NUMBER"] = " 环境ICP备00000001号-1 "
+	cfg, err = LoadWith([]string{"--config", path}, env)
+	if err != nil || cfg.BeianNumber != "环境ICP备00000001号-1" {
+		t.Fatalf("environment beian=%q err=%v", cfg.BeianNumber, err)
+	}
+	values["MUSIC_BEIAN_NUMBER"] = ""
+	cfg, err = LoadWith([]string{"--config", path, "--beian-number", " 命令行ICP备00000002号-1 "}, env)
+	if err != nil || cfg.BeianNumber != "命令行ICP备00000002号-1" {
+		t.Fatalf("flag beian=%q err=%v", cfg.BeianNumber, err)
+	}
+}

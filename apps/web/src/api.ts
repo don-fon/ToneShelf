@@ -1,4 +1,4 @@
-import type { CurrentUser, Library, LyricsSearchResult, Playlist, Quota, Track, UploadJob } from '@music/domain'
+import type { CurrentUser, Library, LyricsSearchResult, Playlist, Quota, SiteInfo, Track, UploadJob } from '@music/domain'
 
 import { uploadFile } from './platform/upload'
 import { createUploadKey } from './platform/upload-session'
@@ -25,6 +25,7 @@ export const api = {
   login: (account: string) => request<CurrentUser>('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ account }) }),
   logout: () => request<void>('/api/auth/logout', { method: 'POST' }),
   currentUser: () => request<CurrentUser>('/api/current-user'),
+  siteInfo: () => request<SiteInfo>('/api/site-info'),
   library: () => request<Library>('/api/library'),
   saveTag: (name: string, id?: string) => request<void>(id ? `/api/tags/${id}` : '/api/tags', { method: id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }),
   deleteTag: (id: string) => request<void>(`/api/tags/${id}`, { method: 'DELETE' }),

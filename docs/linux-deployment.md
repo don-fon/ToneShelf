@@ -22,6 +22,17 @@ Nginx 转发到回环地址，账号校验由 Go 服务统一执行，音频 Ran
 
 仅在明确选择未加密公网访问后使用该 HTTP 模板。它需要安全组放行 TCP 80，不能加密账号和会话，浏览器也不能通过这个 HTTP 地址使用悬浮歌词；使用 HTTPS 时，应单独配置证书与 HTTPS 站点。保持应用后端端口只在回环地址监听。
 
+### ICP 备案号展示
+
+备案号需要写在网站首页底部并链接至工信部备案管理系统，本项目只在未登录的账号页底部展示。实际编号只写进部署机的 `/etc/music-player/config.json`，不进入仓库和前端代码，由 `GET /api/site-info` 匿名提供给登录页渲染；未配置时该区域不显示。
+
+```sh
+sudoedit /etc/music-player/config.json   # 增加 "beianNumber": "省份ICP备XXXXXXXX号-1"
+sudo systemctl restart music-player
+```
+
+验收确认登录页底部编号与工信部备案系统一致、可跳转 `https://beian.miit.gov.cn/`，登录后不再显示。除广东省标明不带 `-1` 序号的主体备案号外，其他省份须标明带网站序号的网站备案号。
+
 ### Let's Encrypt 域名证书
 
 域名的 A 记录须指向服务器公网 IP；存在 AAAA 记录时，对应 IPv6 也必须能访问该站点。域名解析与备案是独立步骤，备案通过不会自动添加 DNS 记录。

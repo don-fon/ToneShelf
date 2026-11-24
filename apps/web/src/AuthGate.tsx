@@ -6,6 +6,19 @@ import { App } from './App'
 import { initializePlayerSession } from './player-store'
 import { advanceAuthGeneration, watchAuthExpired } from './platform/auth-events'
 
+const BEIAN_QUERY_URL = 'https://beian.miit.gov.cn/'
+
+function BeianFooter() {
+  const [beian, setBeian] = useState('')
+  useEffect(() => {
+    let active = true
+    api.siteInfo().then((info) => { if (active) setBeian(info.beianNumber) }).catch(() => {})
+    return () => { active = false }
+  }, [])
+  if (!beian) return null
+  return <footer className="login-beian"><a href={BEIAN_QUERY_URL} target="_blank" rel="noreferrer noopener">{beian}</a></footer>
+}
+
 export function AuthGate() {
   const query = useQueryClient()
   const [user, setUser] = useState<CurrentUser | null>(null)
@@ -53,6 +66,6 @@ export function AuthGate() {
     finally { setBusy(false) }
   }
   if (checking) return <main className="center">正在连接…</main>
-  if (!user) return <main className="login-screen"><form onSubmit={(event) => { event.preventDefault(); void login() }}><h1>登录音乐库</h1><label>账号<input name="account" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={256} value={account} onChange={(event) => setAccount(event.target.value)} disabled={busy} required/></label><small>使用管理员提供的账号登录</small>{error && <p role="alert">{error}</p>}<button className="primary" disabled={busy || !account}>{busy ? '正在登录…' : '登录'}</button></form></main>
+  if (!user) return <main className="login-screen"><form onSubmit={(event) => { event.preventDefault(); void login() }}><h1>登录音乐库</h1><label>账号<input name="account" type="text" autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={256} value={account} onChange={(event) => setAccount(event.target.value)} disabled={busy} required/></label><small>使用管理员提供的账号登录</small>{error && <p role="alert">{error}</p>}<button className="primary" disabled={busy || !account}>{busy ? '正在登录…' : '登录'}</button></form><BeianFooter/></main>
   return <><App key={user.id} onLogout={() => void logout()} logoutBusy={busy}/>{error && <div className="auth-error" role="alert">{error}</div>}</>
 }

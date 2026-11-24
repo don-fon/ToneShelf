@@ -124,6 +124,38 @@ func TestAccountLoginProtectsAllResourcesAndLogoutRevokesSession(t *testing.T) {
 	}
 }
 
+func TestSiteInfoServesConfiguredRecordAnonymously(t *testing.T) {
+	root := t.TempDir()
+	s, err := store.Open(context.Background(), filepath.Join(root, "music.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, beian := range []struct {
+		configured string
+		expect     string
+	}{{"示例ICP备00000000号-1", "示例ICP备00000000号-1"}, {"", ""}} {
+		api := &API{Store: s, BeianNumber: beian.configured}
+		out := httptest.NewRecorder()
+		api.Handler().ServeHTTP(out, httptest.NewRequest(http.MethodGet, "http://music.test/api/site-info", nil))
+		if out.Code != http.StatusOK {
+			t.Fatalf("status=%d body=%s", out.Code, out.Body.String())
+		}
+		if out.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("cache=%q", out.Header().Get("Cache-Control"))
+		}
+		var info struct {
+			BeianNumber string `json:"beianNumber"`
+		}
+		if err = json.Unmarshal(out.Body.Bytes(), &info); err != nil {
+			t.Fatal(err)
+		}
+		if info.BeianNumber != beian.expect {
+			t.Fatalf("beian=%q want %q", info.BeianNumber, beian.expect)
+		}
+	}
+}
+
 func TestLoginLimitsAndCookieTransport(t *testing.T) {
 	api := &API{}
 	handler := api.Handler()

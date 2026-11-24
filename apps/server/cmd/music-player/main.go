@@ -65,7 +65,7 @@ func main() {
 	lyricsClient := lyrics.New(cfg.LRCLIBURL)
 	processor := media.New(root)
 	processor.FFmpeg, processor.FFprobe = cfg.FFmpeg, cfg.FFprobe
-	api := &appserver.API{Store: s, Media: processor, Lyrics: lyricsClient, Log: log, WebDir: webDir, QuotaLimit: cfg.QuotaBytes}
+	api := &appserver.API{Store: s, Media: processor, Lyrics: lyricsClient, Log: log, WebDir: webDir, QuotaLimit: cfg.QuotaBytes, BeianNumber: cfg.BeianNumber}
 	if err = api.RecoverJobs(ctx); err != nil {
 		log.Error("recover upload jobs", "error", err)
 		return

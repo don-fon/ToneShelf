@@ -78,6 +78,7 @@ go run ./apps/server/cmd/music-player --config ./config.json --data-dir ./.data 
 | `ffmpeg` / `ffprobe` | `MUSIC_FFMPEG` / `MUSIC_FFPROBE` | `--ffmpeg` / `--ffprobe` |
 | `logLevel` | `MUSIC_LOG_LEVEL` | `--log-level` |
 | `lrclibUrl` | `MUSIC_LRCLIB_URL` | `--lrclib-url` |
+| `beianNumber` | `MUSIC_BEIAN_NUMBER` | `--beian-number` |
 
 `database` 默认是 `data/music.db`，必须相对数据根目录，不能使用绝对路径或 `..` 越界。配置文件中的相对数据目录、网页目录和工具路径相对配置文件所在目录；环境变量和命令行中的相对路径相对启动工作目录。工具填 `ffmpeg` / `ffprobe` 这样的命令名时从 `PATH` 查找。空 `webDir` 自动查找可执行文件旁的 `web/` 和开发构建目录。日志等级支持 `debug`、`info`、`warn`、`error`，配额使用字节，默认 10 GiB。运行 `--help` 查看所有参数。
 

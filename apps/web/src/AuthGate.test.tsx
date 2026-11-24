@@ -10,11 +10,12 @@ vi.mock('./App', () => ({ App: ({ onLogout }: { onLogout: () => void }) => <div>
 vi.mock('./player-store', () => ({ initializePlayerSession: vi.fn(() => vi.fn()) }))
 vi.mock('./api', () => ({
   APIError: class extends Error { constructor(message: string, readonly status: number) { super(message) } },
-  api: { currentUser: vi.fn(), login: vi.fn(), logout: vi.fn() },
+  api: { currentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), siteInfo: vi.fn() },
 }))
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks() })
 const first = { id: 'first', isDefault: true }
-function setup() {
+function setup(site: { beianNumber: string } | Error = { beianNumber: '' }) {
+  vi.mocked(api.siteInfo).mockImplementation(() => (site instanceof Error ? Promise.reject(site) : Promise.resolve(site)))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['playlists'], ['old private content'])
   render(<QueryClientProvider client={client}><AuthGate/></QueryClientProvider>)
@@ -97,4 +98,32 @@ it('does not recheck identity when returning to the page', async () => {
   expect(initializePlayerSession).toHaveBeenCalledTimes(1)
   expect(initializePlayerSession).toHaveBeenLastCalledWith(first)
   expect(client.getQueryCache().getAll()).toHaveLength(1)
+})
+
+it('shows the ICP record linked to the filing system on the login screen only', async () => {
+  vi.mocked(api.currentUser).mockRejectedValue(new APIError('请先登录', 401))
+  vi.mocked(api.login).mockResolvedValue(first)
+  setup({ beianNumber: '示例ICP备00000000号-1' })
+  const link = await screen.findByRole('link', { name: '示例ICP备00000000号-1' })
+  expect(link.getAttribute('href')).toBe('https://beian.miit.gov.cn/')
+  expect(link.closest('.login-screen')).not.toBeNull()
+  fireEvent.change(screen.getByRole('textbox', { name: '账号' }), { target: { value: 'account' } })
+  fireEvent.click(screen.getByRole('button', { name: '登录' }))
+  await screen.findByText('受保护音乐库')
+  expect(screen.queryByRole('link', { name: '示例ICP备00000000号-1' })).toBeNull()
+})
+
+it('renders no record area when the server has no ICP number configured', async () => {
+  vi.mocked(api.currentUser).mockRejectedValue(new APIError('请先登录', 401))
+  setup()
+  await screen.findByRole('textbox', { name: '账号' })
+  expect(document.querySelector('.login-beian')).toBeNull()
+})
+
+it('keeps the login form usable when the site info request fails', async () => {
+  vi.mocked(api.currentUser).mockRejectedValue(new APIError('请先登录', 401))
+  setup(new Error('offline'))
+  await screen.findByRole('textbox', { name: '账号' })
+  expect(document.querySelector('.login-beian')).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
 })
