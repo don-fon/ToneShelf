@@ -24,11 +24,7 @@ import { flushPlayerSession, usePlayer } from './player-store'
 const bytes = (value = 0) => value >= 1024 ** 3 ? `${Number((value / 1024 ** 3).toFixed(1))} GiB` : `${(value / 1024 ** 2).toFixed(1)} MiB`
 const time = (value = 0) => `${Math.floor(value / 60)}:${Math.floor(value % 60).toString().padStart(2, '0')}`
 
-const trackSubtitle = (track: Track) => {
-  const album = track.album?.trim() ?? ''
-  const normalized = (name: string) => name.trim().normalize('NFKC').toLowerCase()
-  return (track.artist || '未知艺术家') + (album && normalized(album) !== normalized(track.title) ? ' · ' + album : '')
-}
+const trackSubtitle = (track: Track) => track.artist || '未知艺术家'
 
 export function App({ onLogout, logoutBusy = false }: { onLogout?: () => void; logoutBusy?: boolean } = {}) {
   const query = useQueryClient()

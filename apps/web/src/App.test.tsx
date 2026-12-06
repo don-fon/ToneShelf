@@ -294,7 +294,7 @@ describe('music library lifecycle', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: '歌曲设置' })).toBeNull())
   })
 
-  it('hides same-title album repetition while keeping distinct album information', async () => {
+  it('shows only artists in song subtitles regardless of album name', async () => {
     const repeated = { ...track, id: 'repeated', title: '嘘の火花', artist: '96猫', album: ' 嘘の火花 ' }
     const distinct = { ...track, id: 'distinct', title: 'あなたに出会わなければ', artist: 'Aimer', album: 'Sleepless Nights' }
     mockLibraryOnce([{ id: 'default', name: '默认歌单', isDefault: true, tracks: [repeated, distinct] }])
@@ -302,7 +302,8 @@ describe('music library lifecycle', () => {
     const first = await screen.findByText(repeated.title)
     expect(first.closest('.track')?.querySelector('small')?.textContent).toBe('96猫')
     expect(screen.getAllByText(repeated.title)).toHaveLength(1)
-    expect(screen.getByText(distinct.title).closest('.track')?.querySelector('small')?.textContent).toBe('Aimer · Sleepless Nights')
+    expect(screen.getByText(distinct.title).closest('.track')?.querySelector('small')?.textContent).toBe('Aimer')
+    expect(screen.queryByText('Sleepless Nights')).toBeNull()
   })
 
   it('previews a manually edited offset and saves the raw lyrics without an offset control', async () => {
