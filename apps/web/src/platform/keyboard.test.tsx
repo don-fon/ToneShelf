@@ -26,7 +26,7 @@ it('handles playback keys without scrolling, ignores held toggle keys, and allow
   expect(controls.showHelp).toHaveBeenCalledOnce()
 })
 
-it('leaves typing, sliders, native button activation and browser shortcuts alone', () => {
+it('leaves typing, sliders and browser shortcuts alone', () => {
   const controls = actions()
   renderHook(() => usePlaybackShortcuts(controls))
   for (const html of ['<input>', '<textarea></textarea>', '<select></select>', '<div contenteditable="true"><span>text</span></div>', '<input type="range">']) {
@@ -37,8 +37,6 @@ it('leaves typing, sliders, native button activation and browser shortcuts alone
     expect(fireEvent.keyDown(target, { key: 'ArrowRight' })).toBe(true)
     container.remove()
   }
-  const button = document.createElement('button'); document.body.append(button)
-  expect(fireEvent.keyDown(button, { key: ' ' })).toBe(true)
   for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) fireEvent.keyDown(document.body, { key: 'n', [modifier]: true })
   fireEvent.keyDown(document.body, { key: 'n', isComposing: true })
   const consumed = new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }); consumed.preventDefault(); document.body.dispatchEvent(consumed)
@@ -47,12 +45,18 @@ it('leaves typing, sliders, native button activation and browser shortcuts alone
   expect(controls.seekBy).not.toHaveBeenCalled()
 })
 
-it('blocks global playback while a modal is open and uses the latest callbacks after rerendering', () => {
+it('allows Space on modal buttons, blocks other modal shortcuts and uses the latest callbacks', () => {
   const controls = actions()
   const hook = renderHook((value) => usePlaybackShortcuts(value), { initialProps: controls })
   const modal = document.createElement('div'); modal.className = 'modal'; document.body.append(modal)
   fireEvent.keyDown(document.body, { key: 'n' })
   expect(controls.next).not.toHaveBeenCalled()
+  const button=document.createElement('button'); modal.append(button)
+  expect(fireEvent.keyDown(button, {key:' '})).toBe(false)
+  expect(controls.togglePlayback).toHaveBeenCalledOnce()
+  const input=document.createElement('input'); modal.append(input)
+  expect(fireEvent.keyDown(input, {key:' '})).toBe(true)
+  expect(controls.togglePlayback).toHaveBeenCalledOnce()
   modal.remove()
   const updated = actions()
   hook.rerender(updated)
@@ -62,4 +66,26 @@ it('blocks global playback while a modal is open and uses the latest callbacks a
   hook.rerender({ ...updated, enabled: false })
   fireEvent.keyDown(document.body, { key: 'n' })
   expect(updated.next).toHaveBeenCalledOnce()
+})
+
+it.each(['button','a','summary','div'])('uses Space for playback on focused %s without activating it', (tag) => {
+  const controls = actions()
+  renderHook(() => usePlaybackShortcuts(controls))
+  const button = document.createElement(tag)
+  button.tabIndex=0
+  button.innerHTML = '<span>操作</span>'
+  button.addEventListener('click', controls.next)
+  document.body.append(button)
+  button.focus()
+  expect(fireEvent.keyDown(button, { key: ' ' })).toBe(false)
+  fireEvent.keyUp(button, { key: ' ' })
+  expect(controls.togglePlayback).toHaveBeenCalledOnce()
+  expect(controls.next).not.toHaveBeenCalled()
+  expect(fireEvent.keyDown(button, { key: ' ', repeat: true })).toBe(false)
+  expect(controls.togglePlayback).toHaveBeenCalledOnce()
+  expect(fireEvent.keyDown(button.firstElementChild!, { key: ' ' })).toBe(false)
+  expect(controls.togglePlayback).toHaveBeenCalledTimes(2)
+  expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true)
+  fireEvent.click(button)
+  expect(controls.next).toHaveBeenCalledOnce()
 })

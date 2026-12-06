@@ -22,9 +22,8 @@ export function usePlaybackShortcuts(actions: Actions) {
     const handle = (event: KeyboardEvent) => {
       if (!latest.current.enabled || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || (event.shiftKey && event.key !== '?')) return
       const target = event.target instanceof Element ? event.target : document.activeElement
-      if (target?.closest('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=slider]') ||
-        document.querySelector('.modal,dialog[open],[role=dialog][aria-modal=true]')) return
-      if (event.key === ' ' && target?.closest('button,a,summary')) return
+      if (target?.closest('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],[role=slider]')) return
+      if (event.key !== ' ' && document.querySelector('.modal,dialog[open],[role=dialog][aria-modal=true]')) return
       const current = latest.current
       const handlers: Record<string, () => void> = {
         ' ': current.togglePlayback, n: current.next, m: current.toggleMute, '?': current.showHelp,
