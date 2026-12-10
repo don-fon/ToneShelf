@@ -64,5 +64,11 @@ func (s *Store) CompleteCover(ctx context.Context, job UploadJob, path string, s
 	if err = requireOne(result, err); err != nil {
 		return err
 	}
+	if err = mediaSizeTx(ctx, tx, path, size); err != nil {
+		return err
+	}
+	if err = s.refreshTrackMediaTx(ctx, tx, job.TargetTrackID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }

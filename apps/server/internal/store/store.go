@@ -313,7 +313,7 @@ func (s *Store) insertTrackTx(ctx context.Context, tx *sql.Tx, n NewTrack) error
 	if _, err = tx.ExecContext(ctx, `INSERT INTO playlist_items(id,playlist_id,track_id,position,created_at) VALUES(?,?,?,?,?)`, n.ID+"-default", defaultPlaylistID, n.ID, pos, now); err != nil {
 		return err
 	}
-	return nil
+	return s.refreshTrackMediaTx(ctx, tx, n.ID)
 }
 
 func (s *Store) UpdateTrack(ctx context.Context, id string, weight, start float64, end *float64, volume float64, lyrics string, optional ...*string) (Track, error) {
@@ -717,11 +717,11 @@ func (s *Store) replaceTrackTx(ctx context.Context, tx *sql.Tx, id string, repla
 	if err = requireOne(result, err); err != nil {
 		return err
 	}
-	return nil
+	return s.refreshTrackMediaTx(ctx, tx, id)
 }
 
 func (s *Store) PendingFiles(ctx context.Context) ([]PendingFile, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT path,size_bytes,last_error FROM pending_file_deletions ORDER BY created_at`)
+	rows, err := s.db.QueryContext(ctx, `SELECT path,size_bytes,last_error FROM media_files WHERE not_before<=? AND NOT (`+mediaReferencedSQL+`) ORDER BY path`, nowText())
 	if err != nil {
 		return nil, err
 	}
@@ -747,8 +747,25 @@ func (s *Store) CompletePendingFile(ctx context.Context, path string) error {
 	if pathErr != nil {
 		return pathErr
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM pending_file_deletions WHERE path=?`, path)
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var unsafe bool
+	if err = tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM media_files WHERE path=? AND (state<>'deleting' OR (`+mediaReferencedSQL+`)))`, path).Scan(&unsafe); err != nil {
+		return err
+	}
+	if unsafe {
+		return errors.New("cannot complete unclaimed or referenced media deletion")
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM pending_file_deletions WHERE path=?`, path); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `DELETE FROM media_files WHERE path=? AND NOT (`+mediaReferencedSQL+`)`, path); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *Store) FailPendingFile(ctx context.Context, path string, failure error) error {
@@ -757,7 +774,7 @@ func (s *Store) FailPendingFile(ctx context.Context, path string, failure error)
 	if pathErr != nil {
 		return pathErr
 	}
-	_, err := s.db.ExecContext(ctx, `UPDATE pending_file_deletions SET last_error=? WHERE path=?`, failure.Error(), path)
+	_, err := s.db.ExecContext(ctx, `UPDATE media_files SET last_error=? WHERE path=?`, failure.Error(), path)
 	return err
 }
 

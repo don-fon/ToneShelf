@@ -339,8 +339,12 @@ func TestMaintenanceRetainsFailedPurgeAndRetries(t *testing.T) {
 	api := &API{ResolveUser: testUserResolver, Store: s, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
 	api.Maintain(ctx)
 	trash, err := s.Trash(ctx)
-	if err != nil || len(trash) != 1 || trash[0].PurgeError == "" {
-		t.Fatalf("failed purge must remain retryable: %#v, %v", trash, err)
+	if err != nil || len(trash) != 0 {
+		t.Fatalf("expired song reference was not removed: %#v, %v", trash, err)
+	}
+	pending, err := s.PendingFiles(ctx)
+	if err != nil || len(pending) != 1 || pending[0].LastError == "" {
+		t.Fatalf("failed physical deletion must remain retryable: %+v %v", pending, err)
 	}
 	if err = os.Remove(filepath.Join(blocked, "child")); err != nil {
 		t.Fatal(err)
@@ -349,6 +353,10 @@ func TestMaintenanceRetainsFailedPurgeAndRetries(t *testing.T) {
 	trash, err = s.Trash(ctx)
 	if err != nil || len(trash) != 0 {
 		t.Fatalf("retry did not complete purge: %#v, %v", trash, err)
+	}
+	pending, err = s.PendingFiles(ctx)
+	if err != nil || len(pending) != 0 {
+		t.Fatalf("retry left file cleanup: %+v %v", pending, err)
 	}
 }
 

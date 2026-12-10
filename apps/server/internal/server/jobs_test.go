@@ -267,6 +267,10 @@ func TestStartupCleansOrphansAndProtectsReferencedMedia(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	old := time.Now().Add(-2 * time.Hour)
+	if err = os.Chtimes(orphan, old, old); err != nil {
+		t.Fatal(err)
+	}
 	// Equivalent paths must be protected on both Windows and Linux.
 	withDot := dir + string(filepath.Separator) + "." + string(filepath.Separator) + "active.mp3"
 	if _, err = s.InsertTrack(ctx, store.NewTrack{ID: "active", Title: "active", OriginalPath: withDot, PlayablePath: withDot, SizeBytes: 5, DurationSeconds: 10}); err != nil {

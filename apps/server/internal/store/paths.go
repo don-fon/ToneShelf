@@ -3,6 +3,7 @@ package store
 import (
 	"errors"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -27,6 +28,9 @@ func (s *Store) storedPath(path string) (string, error) {
 		path = strings.ReplaceAll(path, "\\", "/")
 	}
 	clean := filepath.ToSlash(filepath.Clean(filepath.FromSlash(path)))
+	if runtime.GOOS == "windows" {
+		clean = strings.ToLower(clean)
+	}
 	if !strings.HasPrefix(clean, "media/") || strings.Contains(clean, ":") || !filepath.IsLocal(filepath.FromSlash(clean)) {
 		return "", errors.New("media path must stay inside the data root's media directory")
 	}

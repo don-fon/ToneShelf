@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"music-player/server/internal/currentuser"
 )
@@ -43,7 +44,7 @@ type UploadJob struct {
 
 // Includes all candidate files and reservations. A reservation is acquired
 // before bytes reach disk, so concurrent writers cannot exceed the quota.
-const usageSQL = `(SELECT COALESCE(SUM(size_bytes),0) FROM tracks)+(SELECT COALESCE(SUM(size_bytes),0) FROM pending_file_deletions)+(SELECT COALESCE(SUM(reserved_bytes),0) FROM upload_jobs)`
+const usageSQL = mediaUsedSQL + `+(SELECT COALESCE(SUM(reserved_bytes),0) FROM upload_jobs)`
 
 func (s *Store) CreateJob(ctx context.Context, job UploadJob) error {
 	if err := s.paths(false, &job.SourcePath, &job.OutputPath, &job.CoverInputPath); err != nil {
@@ -205,12 +206,12 @@ func (s *Store) ReservedBytes(ctx context.Context) (int64, error) {
 }
 
 func (s *Store) Quota(ctx context.Context) (used, reserved int64, err error) {
-	err = s.db.QueryRowContext(ctx, `SELECT (SELECT COALESCE(SUM(size_bytes),0) FROM tracks)+(SELECT COALESCE(SUM(size_bytes),0) FROM pending_file_deletions),(SELECT COALESCE(SUM(reserved_bytes),0) FROM upload_jobs)`).Scan(&used, &reserved)
+	err = s.db.QueryRowContext(ctx, `SELECT `+mediaUsedSQL+`,(SELECT COALESCE(SUM(reserved_bytes),0) FROM upload_jobs)`).Scan(&used, &reserved)
 	return
 }
 
 func (s *Store) KnownMediaPaths(ctx context.Context) (map[string]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT original_path FROM tracks UNION SELECT cover_input_path FROM upload_jobs WHERE cover_input_path<>'' UNION SELECT cover_path FROM tracks WHERE cover_path<>'' UNION SELECT playable_path FROM tracks UNION SELECT path FROM pending_file_deletions UNION SELECT source_path FROM upload_jobs UNION SELECT output_path FROM upload_jobs UNION SELECT output_path||'.download' FROM upload_jobs WHERE output_path<>'' UNION SELECT output_path||'.stream' FROM upload_jobs WHERE output_path<>'' UNION SELECT output_path||'.cover.jpg' FROM upload_jobs WHERE output_path<>''`)
+	rows, err := s.db.QueryContext(ctx, `SELECT path FROM media_files UNION SELECT path FROM job_media UNION SELECT output_path||'.download' FROM upload_jobs WHERE output_path<>'' AND state IN ('receiving','queued','processing') UNION SELECT output_path||'.stream' FROM upload_jobs WHERE output_path<>'' AND state IN ('receiving','queued','processing') UNION SELECT output_path||'.cover.jpg' FROM upload_jobs WHERE output_path<>'' AND state IN ('receiving','queued','processing') UNION SELECT json_extract(pending_candidate,'$.CoverPath') FROM upload_jobs WHERE pending_candidate<>'' AND state='queued'`)
 	if err != nil {
 		return nil, err
 	}
@@ -234,13 +235,31 @@ func (s *Store) KnownMediaPaths(ctx context.Context) (map[string]bool, error) {
 }
 
 func (s *Store) QueueOrphan(ctx context.Context, path string, bytes int64) error {
+	resolved, err := s.resolvedPath(path)
+	if err != nil {
+		return err
+	}
+	notBefore := ""
+	if info, err := s.mediaInfo(resolved); err == nil {
+		notBefore = info.ModTime().Add(time.Hour).UTC().Format(time.RFC3339Nano)
+	}
 	var pathErr error
 	path, pathErr = s.storedPath(path)
 	if pathErr != nil {
 		return pathErr
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO pending_file_deletions(path,size_bytes,created_at) VALUES(?,?,?)`, path, bytes, nowText())
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.ExecContext(ctx, `INSERT OR IGNORE INTO pending_file_deletions(path,size_bytes,created_at) VALUES(?,?,?)`, path, bytes, nowText()); err != nil {
+		return err
+	}
+	if _, err = tx.ExecContext(ctx, `UPDATE media_files SET not_before=MAX(not_before,?) WHERE path=? AND state='ready'`, notBefore, path); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Activating files and exchanging reservations for committed usage must be one

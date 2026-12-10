@@ -87,5 +87,11 @@ func (s *Store) CompleteIndexRepair(ctx context.Context, job UploadJob, oldSize,
 	if err = requireOne(result, err); err != nil {
 		return err
 	}
+	if err = mediaSizeTx(ctx, tx, job.OutputPath, newSize); err != nil {
+		return err
+	}
+	if err = s.refreshTrackMediaTx(ctx, tx, job.TargetTrackID); err != nil {
+		return err
+	}
 	return tx.Commit()
 }

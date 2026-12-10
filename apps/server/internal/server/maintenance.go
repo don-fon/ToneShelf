@@ -52,23 +52,6 @@ func (a *API) maintainUser(ctx context.Context) {
 		return
 	}
 	for _, track := range candidates {
-		var removeErr error
-		seen := make(map[string]bool)
-		for _, path := range []string{track.OriginalPath, track.PlayablePath, track.CoverPath} {
-			if path == "" || seen[path] {
-				continue
-			}
-			seen[path] = true
-			if err = os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-				removeErr = err
-				break
-			}
-		}
-		if removeErr != nil {
-			_ = a.Store.RecordPurgeError(ctx, track.ID, removeErr)
-			a.logMaintenance("purge audio", removeErr)
-			continue
-		}
 		if err = a.Store.PurgeTrack(ctx, track.ID, now); err != nil {
 			a.logMaintenance("purge track", err)
 		}
@@ -88,7 +71,15 @@ func (a *API) cleanPendingFiles(ctx context.Context) {
 		return
 	}
 	for _, file := range pending {
-		if err = os.Remove(file.Path); err == nil || errors.Is(err, os.ErrNotExist) {
+		claimed, claimErr := a.Store.ClaimPendingFile(ctx, file.Path)
+		if claimErr != nil {
+			a.logMaintenance("claim media cleanup", claimErr)
+			continue
+		}
+		if !claimed {
+			continue
+		}
+		if err = a.Store.RemoveClaimedMedia(ctx, file.Path); err == nil || errors.Is(err, os.ErrNotExist) {
 			if completeErr := a.Store.CompletePendingFile(ctx, file.Path); completeErr != nil {
 				a.logMaintenance("complete pending file", completeErr)
 			}

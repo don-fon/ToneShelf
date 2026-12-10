@@ -18,7 +18,7 @@ func TestReplacementRetainsCoverAndDiscardsCandidateAcrossRestart(t *testing.T) 
 	if err = os.MkdirAll(filepath.Join(root, "media"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	for name, data := range map[string]string{"old.jpg": "cover", "new.jpg": "new"} {
+	for name, data := range map[string]string{"old.jpg": "cover", "new.jpg": "new", "old.mp3": "0123456789", "new.mp3": "01234567890123456789"} {
 		if err = os.WriteFile(filepath.Join(root, "media", name), []byte(data), 0600); err != nil {
 			t.Fatal(err)
 		}

@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -18,6 +19,12 @@ func TestAccountSessionsPreserveLibraryAndSurviveRestart(t *testing.T) {
 	}
 	if _, _, err = s.AuthenticateAccount(ctx, "default-user"); err == nil {
 		t.Fatal("bootstrap identity allowed login")
+	}
+	if err = os.MkdirAll(filepath.Join(root, "media", "originals"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(root, "media", "originals", "existing.mp3"), make([]byte, 100), 0600); err != nil {
+		t.Fatal(err)
 	}
 	track, err := s.InsertTrack(testContext(), NewTrack{ID: "existing", Title: "Existing", OriginalPath: filepath.Join(root, "media", "originals", "existing.mp3"), PlayablePath: filepath.Join(root, "media", "originals", "existing.mp3"), SizeBytes: 100, DurationSeconds: 60})
 	if err != nil {

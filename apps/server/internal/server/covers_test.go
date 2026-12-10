@@ -76,8 +76,8 @@ func TestCoverAccessReplacementAndTrashLifecycle(t *testing.T) {
 		t.Fatal("retained cover removed", err)
 	}
 	for _, path := range []string{original} {
-		if _, err = os.Stat(path); !os.IsNotExist(err) {
-			t.Fatalf("old version retained: %s %v", path, err)
+		if _, err = os.Stat(path); err != nil {
+			t.Fatalf("other user's referenced audio removed: %s %v", path, err)
 		}
 	}
 }

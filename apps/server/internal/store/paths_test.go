@@ -29,6 +29,15 @@ func TestRelativePathsMigrateAndSurviveDataRootMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	mediaPath := func(name string) string { return filepath.Join(oldRoot, "media", name) }
+	for _, name := range []string{"originals/song.flac", "playable/song.mp3", "playable/song.jpg"} {
+		p := mediaPath(name)
+		if err = os.MkdirAll(filepath.Dir(p), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(p, make([]byte, 10), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
 	n := NewTrack{ID: "song", Title: "song", OriginalPath: mediaPath("originals/song.flac"), PlayablePath: mediaPath("playable/song.mp3"), CoverPath: mediaPath("playable/song.jpg"), SizeBytes: 30, DurationSeconds: 10}
 	if _, err = insertV11Track(s, n); err != nil {
 		t.Fatal(err)
@@ -41,7 +50,7 @@ func TestRelativePathsMigrateAndSurviveDataRootMove(t *testing.T) {
 	if _, err = s.db.ExecContext(ctx, `UPDATE upload_jobs SET state='queued',pending_candidate=? WHERE id=?`, string(candidate), job.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err = s.QueueOrphan(ctx, mediaPath("playable/obsolete.mp3"), 4); err != nil {
+	if _, err = s.db.ExecContext(ctx, `INSERT INTO pending_file_deletions(path,size_bytes,created_at) VALUES(?,?,?)`, mediaPath("playable/obsolete.mp3"), 4, nowText()); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Close(); err != nil {
@@ -90,10 +99,16 @@ func TestRelativePathsMigrateAndSurviveDataRootMove(t *testing.T) {
 	if err != nil || len(files) != 1 || files[0].Path != filepath.Join(newRoot, "media", "playable", "obsolete.mp3") {
 		t.Fatalf("moved cleanup=%+v %v", files, err)
 	}
+	if claimed, err := s.ClaimPendingFile(ctx, files[0].Path); err != nil || !claimed {
+		t.Fatalf("claim: %v %v", claimed, err)
+	}
 	if err = s.CompletePendingFile(ctx, files[0].Path); err != nil {
 		t.Fatal(err)
 	}
 	replacement := NewTrack{OriginalPath: filepath.Join(newRoot, "media", "originals", "new.mp3"), PlayablePath: filepath.Join(newRoot, "media", "originals", "new.mp3"), DurationSeconds: 10, SizeBytes: 20}
+	if err = os.WriteFile(replacement.OriginalPath, make([]byte, 20), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = s.ReplaceTrack(ctx, track.ID, replacement, []PendingFile{{Path: track.OriginalPath, SizeBytes: 10}, {Path: track.PlayablePath, SizeBytes: 10}, {Path: track.CoverPath, SizeBytes: 10}}); err != nil {
 		t.Fatal(err)
 	}
@@ -163,6 +178,12 @@ func TestLegacyWorkingDirectoryPrefixAndWindowsSeparators(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = insertV11Track(s, NewTrack{ID: "legacy", OriginalPath: `legacy-library\media\originals\song.mp3`, PlayablePath: "legacy-library/media/originals/song.mp3", DurationSeconds: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.MkdirAll(filepath.Join(root, "media", "originals"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(filepath.Join(root, "media", "originals", "song.mp3"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err = s.Close(); err != nil {

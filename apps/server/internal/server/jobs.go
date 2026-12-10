@@ -107,10 +107,10 @@ func (a *API) recoverUserJobs(ctx context.Context) error {
 			a.cleanFailedJob(ctx, job)
 		case "processing":
 			if job.Kind == "repair" || job.Kind == "cover" {
-				if err = removeCandidate(job.OutputPath + ".download"); err != nil {
+				if err = a.Store.RemoveCandidate(ctx, job.OutputPath+".download"); err != nil {
 					return err
 				}
-				if err = removeCandidate(job.OutputPath); err != nil {
+				if err = a.Store.RemoveCandidate(ctx, job.OutputPath); err != nil {
 					if stateErr := a.Store.SetJobState(ctx, job.ID, "processing", "failed", err.Error()); stateErr != nil {
 						return stateErr
 					}
@@ -138,21 +138,21 @@ func (a *API) recoverUserJobs(ctx context.Context) error {
 			}
 			// Remove only this job's deterministic candidate output; never
 			// touch files belonging to succeeded jobs.
-			if err = removeCandidate(job.OutputPath); err != nil {
+			if err = a.Store.RemoveCandidate(ctx, job.OutputPath); err != nil {
 				if stateErr := a.Store.SetJobState(ctx, job.ID, "processing", "failed", "无法清理未完成的播放副本："+err.Error()); stateErr != nil {
 					return stateErr
 				}
 				a.cleanFailedJob(ctx, job)
 				continue
 			}
-			if err = removeCandidate(job.OutputPath + ".stream"); err != nil {
+			if err = a.Store.RemoveCandidate(ctx, job.OutputPath+".stream"); err != nil {
 				if stateErr := a.Store.SetJobState(ctx, job.ID, "processing", "failed", err.Error()); stateErr != nil {
 					return stateErr
 				}
 				a.cleanFailedJob(ctx, job)
 				continue
 			}
-			if err = removeCandidate(job.OutputPath + ".cover.jpg"); err != nil {
+			if err = a.Store.RemoveCandidate(ctx, job.OutputPath+".cover.jpg"); err != nil {
 				return err
 			}
 			info, statErr := os.Stat(job.SourcePath)
@@ -275,7 +275,7 @@ func (a *API) cleanFailedJob(ctx context.Context, job store.UploadJob) {
 		paths = append(paths, job.SourcePath)
 	}
 	for _, path := range paths {
-		if err := removeCandidate(path); err != nil {
+		if err := a.Store.RemoveCandidate(ctx, path); err != nil {
 			a.logMaintenance("clean failed upload", err)
 			return
 		}
@@ -287,14 +287,6 @@ func (a *API) cleanFailedJob(ctx context.Context, job store.UploadJob) {
 	if err := a.Store.DeleteCancelledJob(ctx, job.ID); err != nil {
 		a.logMaintenance("delete cancelled upload", err)
 	}
-}
-
-func removeCandidate(path string) error {
-	err := os.Remove(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	return err
 }
 
 func (a *API) quotaLimit() int64 {
