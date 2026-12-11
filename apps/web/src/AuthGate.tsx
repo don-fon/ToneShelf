@@ -19,7 +19,7 @@ function BeianFooter() {
   return <footer className="login-beian"><a href={BEIAN_QUERY_URL} target="_blank" rel="noreferrer noopener">{beian}</a></footer>
 }
 
-export function AuthGate() {
+export function AuthGate({ initialAccount }: { initialAccount?: string }) {
   const query = useQueryClient()
   const [user, setUser] = useState<CurrentUser | null>(null)
   const [checking, setChecking] = useState(true)
@@ -27,6 +27,7 @@ export function AuthGate() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const generation = useRef(0)
+  const startupRequest = useRef<Promise<CurrentUser> | undefined>(undefined)
   const stopPlayerSession = useRef<(() => void) | undefined>(undefined)
   const accept = useCallback((value: CurrentUser) => {
     if (!value || typeof value.id !== 'string' || !value.id || typeof value.isDefault !== 'boolean') throw new Error('无法确认账号身份')
@@ -46,11 +47,24 @@ export function AuthGate() {
   useEffect(() => {
     const version = ++generation.current
     let active = true
-    api.currentUser().then((value) => { if (active && generation.current === version) accept(value) }).catch((reason) => {
-      if (active && !(reason instanceof APIError && reason.status === 401)) setError('无法连接服务器，请重试。')
+    if (!startupRequest.current) {
+      if (initialAccount) setAccount(initialAccount)
+      startupRequest.current = initialAccount ? api.login(initialAccount) : api.currentUser()
+    }
+    startupRequest.current.then((value) => {
+      if (active && generation.current === version) {
+        if (initialAccount) { query.clear(); setAccount('') }
+        accept(value)
+      }
+    }).catch((reason) => {
+      if (!active) return
+      if (initialAccount) {
+        setAccount(initialAccount)
+        setError(reason instanceof Error ? reason.message : '登录失败，请重试')
+      } else if (!(reason instanceof APIError && reason.status === 401)) setError('无法连接服务器，请重试。')
     }).finally(() => { if (active) setChecking(false) })
     return () => { active = false; generation.current++; stopPlayerSession.current?.(); stopPlayerSession.current = undefined }
-  }, [accept])
+  }, [accept, initialAccount, query])
   const login = async () => {
     if (busy || !account) return
     setBusy(true); setError('')

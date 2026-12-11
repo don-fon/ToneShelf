@@ -50,6 +50,8 @@ go run ./apps/server/cmd/music-player account add --data-dir ./.data --id defaul
 
 `add` 为尚未配置凭据的用户添加账号，新用户自动创建默认标签组；`reset` 生成新账号并撤销全部旧会话，也可重新启用已停用用户。`disable` 撤销该用户凭据与会话，保留音乐库。账号不可从列表找回，遗失时使用 `reset`。添加 `--account-stdin` 可通过标准输入提供自己的账号，命令不回显该值；不要将账号写到命令行参数、脚本或版本库中。会话默认有效 30 天，退出登录会立即撤销当前会话。账号凭据、会话、稳定用户 ID 分开存储，后续可加入独立密码。
 
+网页也支持通过 `/?account=guest` 这样的链接直接登录；参数值是管理员配置的登录账号，特殊字符须做 URL 编码。前端读取后会从当前地址栏移除该参数，登录仍须通过服务器校验。
+
 ## 配置与数据目录
 
 配置优先级为 **命令行 > 环境变量 > config.json > 平台默认值**。直接运行服务器时，Windows 默认使用 `%LOCALAPPDATA%/MusicPlayer/`，配置文件位于该目录的 `config.json`；Linux 默认读取 `/etc/music-player/config.json`，数据位于 `/var/lib/music-player/`。非系统安装可用 `--data-dir` 指向有写权限的用户目录。显式指定的配置文件不存在或格式无效时，启动会报错。

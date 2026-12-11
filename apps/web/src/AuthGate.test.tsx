@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { StrictMode } from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AuthGate } from './AuthGate'
@@ -14,13 +15,53 @@ vi.mock('./api', () => ({
 }))
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks() })
 const first = { id: 'first', isDefault: true }
-function setup(site: { beianNumber: string } | Error = { beianNumber: '' }) {
+function setup(site: { beianNumber: string } | Error = { beianNumber: '' }, initialAccount?: string, strict = false) {
   vi.mocked(api.siteInfo).mockImplementation(() => (site instanceof Error ? Promise.reject(site) : Promise.resolve(site)))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['playlists'], ['old private content'])
-  render(<QueryClientProvider client={client}><AuthGate/></QueryClientProvider>)
+  const gate = <QueryClientProvider client={client}><AuthGate initialAccount={initialAccount}/></QueryClientProvider>
+  render(strict ? <StrictMode>{gate}</StrictMode> : gate)
   return client
 }
+
+it('logs into the query account instead of restoring a previous identity and clears old queries', async () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  vi.mocked(api.currentUser).mockResolvedValue(first)
+  vi.mocked(api.login).mockResolvedValue({ id: 'guest', isDefault: false })
+  vi.mocked(api.logout).mockResolvedValue(undefined)
+  const client = setup(undefined, 'guest')
+  await screen.findByText('受保护音乐库')
+  expect(api.login).toHaveBeenCalledExactlyOnceWith('guest')
+  expect(api.currentUser).not.toHaveBeenCalled()
+  expect(initializePlayerSession).toHaveBeenLastCalledWith({ id: 'guest', isDefault: false })
+  expect(client.getQueryCache().getAll()).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
+  await screen.findByRole('textbox', { name: '账号' })
+  expect(api.login).toHaveBeenCalledTimes(1)
+})
+
+it('does not send duplicate query logins in StrictMode', async () => {
+  vi.mocked(api.login).mockResolvedValue({ id: 'guest', isDefault: false })
+  setup(undefined, 'guest', true)
+  await screen.findByText('受保护音乐库')
+  expect(api.login).toHaveBeenCalledExactlyOnceWith('guest')
+  expect(initializePlayerSession).toHaveBeenCalledTimes(1)
+})
+
+it('keeps an invalid query account editable and never falls back to a previous identity', async () => {
+  vi.mocked(api.currentUser).mockResolvedValue(first)
+  vi.mocked(api.login).mockImplementation(async () => { notifyAuthExpired(); throw new APIError('账号无效', 401) })
+  setup(undefined, 'invalid')
+  expect((await screen.findByRole('alert')).textContent).toContain('账号无效')
+  expect((screen.getByRole('textbox', { name: '账号' }) as HTMLInputElement).value).toBe('invalid')
+  expect(screen.queryByText('受保护音乐库')).toBeNull()
+  expect(api.currentUser).not.toHaveBeenCalled()
+  expect(initializePlayerSession).not.toHaveBeenCalled()
+  vi.mocked(api.login).mockResolvedValue(first)
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'correct' } })
+  fireEvent.click(screen.getByRole('button', { name: '登录' }))
+  await screen.findByText('受保护音乐库')
+})
 
 it('requires login and uses a visible account field with no registration or password field', async () => {
   vi.mocked(api.currentUser).mockRejectedValue(new APIError('请先登录', 401))
