@@ -84,7 +84,7 @@ export interface LyricsSearchResult {
 
 export type PlaybackMode = 'random' | 'repeat-one'
 
-export interface CurrentUser { id: string; isDefault: boolean }
+export interface CurrentUser { id: string }
 
 export interface SiteInfo { beianNumber: string }
 

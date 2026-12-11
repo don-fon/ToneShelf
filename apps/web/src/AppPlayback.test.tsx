@@ -245,7 +245,7 @@ describe('independent playback controls', () => {
   })
 
   it('saves progress on pause and page exit without writing on each timeupdate', async () => {
-    const stop = initializePlayerSession({ id: 'session-user', isDefault: false })
+    const stop = initializePlayerSession({ id: 'session-user' })
     try {
       await setup()
       vi.useFakeTimers()

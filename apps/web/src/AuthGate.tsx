@@ -30,7 +30,7 @@ export function AuthGate({ initialAccount }: { initialAccount?: string }) {
   const startupRequest = useRef<Promise<CurrentUser> | undefined>(undefined)
   const stopPlayerSession = useRef<(() => void) | undefined>(undefined)
   const accept = useCallback((value: CurrentUser) => {
-    if (!value || typeof value.id !== 'string' || !value.id || typeof value.isDefault !== 'boolean') throw new Error('无法确认账号身份')
+    if (!value || typeof value.id !== 'string' || !value.id) throw new Error('无法确认账号身份')
     advanceAuthGeneration()
     stopPlayerSession.current?.()
     stopPlayerSession.current = initializePlayerSession(value)

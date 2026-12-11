@@ -14,7 +14,7 @@ vi.mock('./api', () => ({
   api: { currentUser: vi.fn(), login: vi.fn(), logout: vi.fn(), siteInfo: vi.fn() },
 }))
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.resetAllMocks() })
-const first = { id: 'first', isDefault: true }
+const first = { id: 'first' }
 function setup(site: { beianNumber: string } | Error = { beianNumber: '' }, initialAccount?: string, strict = false) {
   vi.mocked(api.siteInfo).mockImplementation(() => (site instanceof Error ? Promise.reject(site) : Promise.resolve(site)))
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -27,13 +27,13 @@ function setup(site: { beianNumber: string } | Error = { beianNumber: '' }, init
 it('logs into the query account instead of restoring a previous identity and clears old queries', async () => {
   vi.spyOn(window, 'confirm').mockReturnValue(true)
   vi.mocked(api.currentUser).mockResolvedValue(first)
-  vi.mocked(api.login).mockResolvedValue({ id: 'guest', isDefault: false })
+  vi.mocked(api.login).mockResolvedValue({ id: 'guest' })
   vi.mocked(api.logout).mockResolvedValue(undefined)
   const client = setup(undefined, 'guest')
   await screen.findByText('受保护音乐库')
   expect(api.login).toHaveBeenCalledExactlyOnceWith('guest')
   expect(api.currentUser).not.toHaveBeenCalled()
-  expect(initializePlayerSession).toHaveBeenLastCalledWith({ id: 'guest', isDefault: false })
+  expect(initializePlayerSession).toHaveBeenLastCalledWith({ id: 'guest' })
   expect(client.getQueryCache().getAll()).toHaveLength(0)
   fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
   await screen.findByRole('textbox', { name: '账号' })
@@ -41,7 +41,7 @@ it('logs into the query account instead of restoring a previous identity and cle
 })
 
 it('does not send duplicate query logins in StrictMode', async () => {
-  vi.mocked(api.login).mockResolvedValue({ id: 'guest', isDefault: false })
+  vi.mocked(api.login).mockResolvedValue({ id: 'guest' })
   setup(undefined, 'guest', true)
   await screen.findByText('受保护音乐库')
   expect(api.login).toHaveBeenCalledExactlyOnceWith('guest')
@@ -89,10 +89,10 @@ it('restores identity before playback and clears private queries on logout or a 
   fireEvent.click(screen.getByRole('button', { name: '退出登录' }))
   await screen.findByRole('textbox', { name: '账号' })
   expect(client.getQueryCache().getAll()).toHaveLength(0)
-  vi.mocked(api.login).mockResolvedValue({ id: 'second', isDefault: false })
+  vi.mocked(api.login).mockResolvedValue({ id: 'second' })
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'second account' } }); fireEvent.click(screen.getByRole('button', { name: '登录' }))
   await screen.findByText('受保护音乐库')
-  expect(initializePlayerSession).toHaveBeenLastCalledWith({ id: 'second', isDefault: false })
+  expect(initializePlayerSession).toHaveBeenLastCalledWith({ id: 'second' })
   act(() => { notifyAuthExpired() })
   expect(screen.queryByText('受保护音乐库')).toBeNull()
   expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe('')
@@ -130,7 +130,7 @@ it('does not recheck identity when returning to the page', async () => {
   vi.mocked(api.currentUser).mockResolvedValue(first)
   const client = setup()
   await screen.findByText('受保护音乐库')
-  vi.mocked(api.currentUser).mockResolvedValue({ id: 'second', isDefault: false })
+  vi.mocked(api.currentUser).mockResolvedValue({ id: 'second' })
   await act(async () => {
     fireEvent.focus(window)
     fireEvent(document, new Event('visibilitychange'))

@@ -3,7 +3,7 @@ import { emptyPlayback } from '@music/player-policy'
 import { createPlaybackPersistence, playbackStorageKey, PLAYBACK_SAVE_INTERVAL, watchSessionLifecycle } from './session'
 
 afterEach(() => { vi.useRealTimers(); sessionStorage.clear(); vi.restoreAllMocks() })
-const user = { id: 'alice', isDefault: false }
+const user = { id: 'alice' }
 const snapshot = () => JSON.parse(sessionStorage.getItem(playbackStorageKey(user.id))!)
 
 describe('playback persistence', () => {
@@ -31,7 +31,7 @@ describe('playback persistence', () => {
     const persistence = createPlaybackPersistence(sessionStorage, () => 123, () => 'new-id')
     persistence.open(user)
     persistence.save({ ...emptyPlayback(), position: 42, recovery: { song: 1 } })
-    expect(persistence.open({ id: 'bob', isDefault: false }).position).toBe(0)
+    expect(persistence.open({ id: 'bob' }).position).toBe(0)
     vi.advanceTimersByTime(5000)
     expect(snapshot().state.position).toBe(42)
     expect(JSON.parse(sessionStorage.getItem(playbackStorageKey('bob'))!).state.position).toBe(0)
@@ -57,14 +57,14 @@ describe('playback persistence', () => {
     expect(snapshot()).toMatchObject({ sessionId: 'kept', savedAt: 2, state: { recovery: { song: 1 } } })
   })
 
-  it('migrates legacy state only for the server-confirmed default account', () => {
+  it.each(['default-user', 'alice', 'guest'])('ignores old unscoped playback state for %s and restores only the current format', (id) => {
     const legacy = JSON.stringify({ version: 0, state: { ...emptyPlayback(), position: 12 } })
     sessionStorage.setItem('music-player-session-v1', legacy)
-    expect(createPlaybackPersistence(sessionStorage).open(user).position).toBe(0)
-    sessionStorage.removeItem(playbackStorageKey(user.id))
-    sessionStorage.setItem('music-player-session-v1', legacy)
-    expect(createPlaybackPersistence(sessionStorage).open({ ...user, isDefault: true }).position).toBe(12)
-    expect(sessionStorage.getItem('music-player-session-v1')).toBeNull()
+    const persistence = createPlaybackPersistence(sessionStorage)
+    expect(persistence.open({ id }).position).toBe(0)
+    persistence.save({ ...emptyPlayback(), position: 7 }, true)
+    expect(createPlaybackPersistence(sessionStorage).open({ id }).position).toBe(7)
+    expect(sessionStorage.getItem('music-player-session-v1')).toBe(legacy)
   })
 
   it('keeps operating if browser storage throws', () => {

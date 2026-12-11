@@ -18,14 +18,11 @@ func TestCurrentUserForPlaybackSessionUsesTrustedIdentity(t *testing.T) {
 		request := httptest.NewRequest(http.MethodGet, "/api/current-user?userId=spoof", nil)
 		request.Header.Set("X-User-ID", "spoof")
 		api.Handler().ServeHTTP(response, request)
-		var user struct {
-			ID        string `json:"id"`
-			IsDefault bool   `json:"isDefault"`
-		}
+		var user map[string]any
 		if err := json.Unmarshal(response.Body.Bytes(), &user); err != nil {
 			t.Fatal(err)
 		}
-		if response.Code != 200 || user.ID != id || user.IsDefault != (id == store.DefaultUserID) || response.Header().Get("Cache-Control") != "no-store" {
+		if response.Code != 200 || user["id"] != id || len(user) != 1 || response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("identity=%+v status=%d", user, response.Code)
 		}
 	}

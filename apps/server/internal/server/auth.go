@@ -100,7 +100,7 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	http.SetCookie(w, cookieFor(r, token, int(store.SessionLifetime.Seconds())))
-	writeJSON(w, 200, map[string]any{"id": id, "isDefault": id == store.DefaultUserID})
+	writeJSON(w, 200, map[string]any{"id": id})
 }
 func writeLoginError(w http.ResponseWriter, err error) {
 	if errors.Is(err, store.ErrInvalidCredential) {

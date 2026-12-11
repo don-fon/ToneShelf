@@ -88,8 +88,11 @@ func TestAccountLoginProtectsAllResourcesAndLogoutRevokesSession(t *testing.T) {
 		t.Fatal("login credential leaked or cached")
 	}
 	var user map[string]any
+	if err := json.Unmarshal(login.Body.Bytes(), &user); err != nil || user["id"] != store.DefaultUserID || len(user) != 1 {
+		t.Fatalf("login identity=%v err=%v", user, err)
+	}
 	json.Unmarshal(request("GET", "/api/current-user?userId=other", "", cookie, "").Body.Bytes(), &user)
-	if user["id"] != store.DefaultUserID {
+	if user["id"] != store.DefaultUserID || len(user) != 1 {
 		t.Fatal("client identity spoofing")
 	}
 	if out := request("GET", "/api/tracks/other/audio", "", cookie, ""); out.Code != 404 {

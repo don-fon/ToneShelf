@@ -44,14 +44,7 @@ export function createPlaybackPersistence(storage: SessionStorage, now = Date.no
         }
         safely(() => storage.removeItem(key))
       }
-      // Only the server-confirmed bootstrap account may inherit the old unscoped key.
-      const legacyKey = 'music-player-session-v1'
-      let state = emptyPlayback()
-      if (user.isDefault) {
-        const legacy = safely(() => JSON.parse(storage.getItem(legacyKey) ?? 'null'))
-        if (legacy?.version === 0 && legacy.state) state = readPlayback(legacy.state)
-      }
-      safely(() => storage.removeItem(legacyKey))
+      const state = emptyPlayback()
       pending = state; flush()
       return state
     },
