@@ -118,6 +118,7 @@ npm run verify
 - [产品需求规格](docs/product-requirements.md)
 - [初步技术设计](docs/technical-design.md)
 - [Linux 部署与维护](docs/linux-deployment.md)
+- [管理员手动增量同步音乐库](docs/manual-library-sync.md)：外置脚本，默认预览，不配置自动任务。
 
 已有 Linux 服务器可用 Workbench 更新：`.\scripts\update.ps1 -InstanceId <实例ID>`。先本地验证打包可用 `-PackageOnly`，详见部署文档；脚本会停服冷备份，不覆盖服务器上的音乐库与配置。
 
